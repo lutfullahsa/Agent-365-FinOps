@@ -1,8 +1,8 @@
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal
+from typing import Optional
 from sqlalchemy import (
-    Column,
     String,
     Numeric,
     Integer,
@@ -12,7 +12,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Index,
 )
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.config import settings
 from app.db.session import Base, UTCDateTime
 
@@ -31,16 +31,22 @@ class Tenant(Base):
     """Multi-tenant organization entity compatible with AegisData-Core."""
     __tablename__ = "tenants"
 
-    id = Column(String(36), primary_key=True, default=generate_uuid)
-    name = Column(String(150), nullable=False)
-    slug = Column(String(100), unique=True, nullable=False, index=True)
-    api_key_hash = Column(String(64), unique=True, nullable=False, index=True)
-    monthly_global_budget_usd = Column(Numeric(14, 6), nullable=False, default=Decimal("5000.000000"))
-    is_active = Column(Boolean, nullable=False, default=True)
-    created_at = Column(UTCDateTime, default=utc_now, nullable=False)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    slug: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    api_key_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    monthly_global_budget_usd: Mapped[Decimal] = mapped_column(
+        Numeric(14, 6), nullable=False, default=Decimal("5000.000000")
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
 
-    departments = relationship("DepartmentBudget", back_populates="tenant", cascade="all, delete-orphan")
-    agents = relationship("AIAgentInventory", back_populates="tenant", cascade="all, delete-orphan")
+    departments: Mapped[list["DepartmentBudget"]] = relationship(
+        "DepartmentBudget", back_populates="tenant", cascade="all, delete-orphan"
+    )
+    agents: Mapped[list["AIAgentInventory"]] = relationship(
+        "AIAgentInventory", back_populates="tenant", cascade="all, delete-orphan"
+    )
 
 
 class DepartmentBudget(Base):
@@ -51,20 +57,30 @@ class DepartmentBudget(Base):
         UniqueConstraint("tenant_id", "id", name="uq_tenant_dept_id"),
     )
 
-    id = Column(String(36), primary_key=True, default=generate_uuid)
-    tenant_id = Column(String(36), ForeignKey(f"{SCHEMA}.tenants.id", ondelete="CASCADE"), nullable=False, index=True)
-    department_code = Column(String(50), nullable=False)
-    department_name = Column(String(120), nullable=False)
-    monthly_budget_usd = Column(Numeric(14, 6), nullable=False, default=Decimal("1000.000000"))
-    warning_threshold_pct = Column(Numeric(5, 2), nullable=False, default=Decimal("80.00"))
-    freeze_threshold_pct = Column(Numeric(5, 2), nullable=False, default=Decimal("100.00"))
-    auto_freeze_enabled = Column(Boolean, nullable=False, default=True)
-    is_frozen = Column(Boolean, nullable=False, default=False)
-    last_warned_period = Column(String(7), nullable=True)  # Prevents duplicate alerts in same YYYY-MM
-    updated_at = Column(UTCDateTime, default=utc_now, onupdate=utc_now, nullable=False)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey(f"{SCHEMA}.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    department_code: Mapped[str] = mapped_column(String(50), nullable=False)
+    department_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    monthly_budget_usd: Mapped[Decimal] = mapped_column(
+        Numeric(14, 6), nullable=False, default=Decimal("1000.000000")
+    )
+    warning_threshold_pct: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=Decimal("80.00")
+    )
+    freeze_threshold_pct: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2), nullable=False, default=Decimal("100.00")
+    )
+    auto_freeze_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_frozen: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_warned_period: Mapped[Optional[str]] = mapped_column(String(7), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime, default=utc_now, onupdate=utc_now, nullable=False
+    )
 
-    tenant = relationship("Tenant", back_populates="departments")
-    agents = relationship("AIAgentInventory", back_populates="department")
+    tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="departments")
+    agents: Mapped[list["AIAgentInventory"]] = relationship("AIAgentInventory", back_populates="department")
 class AIAgentInventory(Base):
     """Centralized inventory of enterprise AI agents, copilots, and MCP bots."""
     __tablename__ = "ai_agent_inventory"
@@ -74,31 +90,41 @@ class AIAgentInventory(Base):
         Index("ix_agent_tenant_status", "tenant_id", "status"),
     )
 
-    id = Column(String(36), primary_key=True, default=generate_uuid)
-    tenant_id = Column(String(36), ForeignKey(f"{SCHEMA}.tenants.id", ondelete="CASCADE"), nullable=False, index=True)
-    department_id = Column(String(36), ForeignKey(f"{SCHEMA}.department_budgets.id", ondelete="SET NULL"), nullable=True, index=True)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey(f"{SCHEMA}.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    department_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey(f"{SCHEMA}.department_budgets.id", ondelete="SET NULL"), nullable=True, index=True
+    )
 
-    agent_name = Column(String(150), nullable=False)
-    agent_slug = Column(String(120), nullable=False)
-    external_agent_id = Column(String(150), nullable=True)  # Entra ID / MCP Server ID / Azure Deployment ID
-    environment = Column(String(20), nullable=False, default="PROD")  # PROD, STAGING, DEV
-    platform = Column(String(60), nullable=False)  # M365_COPILOT, AZURE_OPENAI, ANTHROPIC_CLAUDE, CURSOR, CUSTOM_MCP
-    model_name = Column(String(100), nullable=False)
-    billing_model = Column(String(30), nullable=False, default="HYBRID")  # LICENSE_BASED, TOKEN_BASED, HYBRID
-    owner_email = Column(String(150), nullable=False)
+    agent_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    agent_slug: Mapped[str] = mapped_column(String(120), nullable=False)
+    external_agent_id: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    environment: Mapped[str] = mapped_column(String(20), nullable=False, default="PROD")
+    platform: Mapped[str] = mapped_column(String(60), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    billing_model: Mapped[str] = mapped_column(String(30), nullable=False, default="HYBRID")
+    owner_email: Mapped[str] = mapped_column(String(150), nullable=False)
 
-    seat_count = Column(Integer, nullable=False, default=1)
-    monthly_license_cost_usd = Column(Numeric(14, 6), nullable=False, default=Decimal("0.000000"))
-    monthly_quota_usd = Column(Numeric(14, 6), nullable=False, default=Decimal("250.000000"))
+    seat_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    monthly_license_cost_usd: Mapped[Decimal] = mapped_column(
+        Numeric(14, 6), nullable=False, default=Decimal("0.000000")
+    )
+    monthly_quota_usd: Mapped[Decimal] = mapped_column(
+        Numeric(14, 6), nullable=False, default=Decimal("250.000000")
+    )
 
-    status = Column(String(30), nullable=False, default="ACTIVE")  # ACTIVE, ZOMBIE, FROZEN, RECLAIMED
-    frozen_reason = Column(String(250), nullable=True)
-    last_active_at = Column(UTCDateTime, default=utc_now, nullable=False)
-    created_at = Column(UTCDateTime, default=utc_now, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), nullable=False, default="ACTIVE")
+    frozen_reason: Mapped[Optional[str]] = mapped_column(String(250), nullable=True)
+    last_active_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
 
-    tenant = relationship("Tenant", back_populates="agents")
-    department = relationship("DepartmentBudget", back_populates="agents")
-    usage_logs = relationship("AgentUsageLog", back_populates="agent", cascade="all, delete-orphan")
+    tenant: Mapped["Tenant"] = relationship("Tenant", back_populates="agents")
+    department: Mapped[Optional["DepartmentBudget"]] = relationship("DepartmentBudget", back_populates="agents")
+    usage_logs: Mapped[list["AgentUsageLog"]] = relationship(
+        "AgentUsageLog", back_populates="agent", cascade="all, delete-orphan"
+    )
 
 
 class AgentUsageLog(Base):
@@ -115,18 +141,20 @@ class AgentUsageLog(Base):
         Index("ix_usage_agent_period", "agent_id", "billing_period"),
     )
 
-    id = Column(String(36), primary_key=True, default=generate_uuid)
-    tenant_id = Column(String(36), ForeignKey(f"{SCHEMA}.tenants.id", ondelete="CASCADE"), nullable=False)
-    agent_id = Column(String(36), nullable=False)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey(f"{SCHEMA}.tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    agent_id: Mapped[str] = mapped_column(String(36), nullable=False)
 
-    billing_period = Column(String(7), nullable=False)  # Format: YYYY-MM
-    prompt_tokens = Column(Integer, nullable=False, default=0)
-    completion_tokens = Column(Integer, nullable=False, default=0)
-    api_calls_count = Column(Integer, nullable=False, default=1)
-    api_cost_usd = Column(Numeric(14, 6), nullable=False, default=Decimal("0.000000"))
-    recorded_at = Column(UTCDateTime, default=utc_now, nullable=False)
+    billing_period: Mapped[str] = mapped_column(String(7), nullable=False)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    api_calls_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    api_cost_usd: Mapped[Decimal] = mapped_column(Numeric(14, 6), nullable=False, default=Decimal("0.000000"))
+    recorded_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)
 
-    agent = relationship("AIAgentInventory", back_populates="usage_logs")
+    agent: Mapped["AIAgentInventory"] = relationship("AIAgentInventory", back_populates="usage_logs")
 
 
 class FinOpsGovernanceAction(Base):
@@ -136,16 +164,24 @@ class FinOpsGovernanceAction(Base):
         Index("ix_gov_tenant_resolved", "tenant_id", "is_resolved"),
     )
 
-    id = Column(String(36), primary_key=True, default=generate_uuid)
-    tenant_id = Column(String(36), ForeignKey(f"{SCHEMA}.tenants.id", ondelete="CASCADE"), nullable=False, index=True)
-    agent_id = Column(String(36), ForeignKey(f"{SCHEMA}.ai_agent_inventory.id", ondelete="SET NULL"), nullable=True)
-    department_id = Column(String(36), ForeignKey(f"{SCHEMA}.department_budgets.id", ondelete="SET NULL"), nullable=True)
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=generate_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey(f"{SCHEMA}.tenants.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    agent_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey(f"{SCHEMA}.ai_agent_inventory.id", ondelete="SET NULL"), nullable=True
+    )
+    department_id: Mapped[Optional[str]] = mapped_column(
+        String(36), ForeignKey(f"{SCHEMA}.department_budgets.id", ondelete="SET NULL"), nullable=True
+    )
 
-    billing_period = Column(String(7), nullable=True)
-    action_type = Column(String(50), nullable=False)  # BUDGET_WARNING, AGENT_FROZEN, DEPT_FROZEN, ZOMBIE_DETECTED
-    severity = Column(String(20), nullable=False, default="WARNING")  # INFO, WARNING, CRITICAL
-    estimated_monthly_savings_usd = Column(Numeric(14, 6), nullable=False, default=Decimal("0.000000"))
-    message_en = Column(String(500), nullable=False)
-    message_tr = Column(String(500), nullable=False)
-    is_resolved = Column(Boolean, nullable=False, default=False)
-    created_at = Column(UTCDateTime, default=utc_now, nullable=False)
+    billing_period: Mapped[Optional[str]] = mapped_column(String(7), nullable=True)
+    action_type: Mapped[str] = mapped_column(String(50), nullable=False)
+    severity: Mapped[str] = mapped_column(String(20), nullable=False, default="WARNING")
+    estimated_monthly_savings_usd: Mapped[Decimal] = mapped_column(
+        Numeric(14, 6), nullable=False, default=Decimal("0.000000")
+    )
+    message_en: Mapped[str] = mapped_column(String(500), nullable=False)
+    message_tr: Mapped[str] = mapped_column(String(500), nullable=False)
+    is_resolved: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utc_now, nullable=False)

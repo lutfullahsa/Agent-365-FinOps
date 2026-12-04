@@ -30,3 +30,4 @@ class Settings(BaseSettings):
         if self.APP_ENV.lower() == "production" and "change-this" in self.API_KEY_SALT:
             raise ValueError("API_KEY_SALT must be securely configured in production.")
         return self
+        settings = Settings()  # Load settings from environment variables and .env file
