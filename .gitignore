@@ -1,0 +1,59 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+.Python
+
+# Environment variables & Secrets (NEVER commit .env)
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Local Databases & Data Exports
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+cikti/
+exports/
+*.csv
+*.xlsx
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+
+# Type checking & Linters
+.mypy_cache/
+.ruff_cache/
+
+# Docker & Build artifacts
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# IDE & OS specific files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
