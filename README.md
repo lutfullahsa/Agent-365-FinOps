@@ -4,7 +4,7 @@
 
 [🇬🇧 English](#-english-documentation) | [🇹🇷 Türkçe](#-türkçe-dokümantasyon)
 
-🎥 **Product Walkthrough Video (60–90s Loom):** `[https://www.loom.com/share/4af716d1367d48a694ee8ccf26e5c97f](https://loom.com)`
+🎥 **Product Walkthrough Video (60–90s Loom):** [Watch Demo on Loom](https://www.loom.com/share/4af716d1367d48a694ee8ccf26e5c97f)
 
 ---
 
