@@ -56,20 +56,27 @@ except Exception as exc:
     st.error(f"{get_text(lang, 'api_error')} {exc}")
     st.stop()
 
-# KPI Kartları
+# KPI Kartları (Şema anahtarlarıyla tam uyumlu güvenli okuma)
+total_spend = float(summary.get("total_spend_usd") or summary.get("total_period_spend_usd") or 0)
+license_spend = float(summary.get("total_license_spend_usd") or summary.get("fixed_license_spend_usd") or 0)
+token_spend = float(summary.get("total_token_spend_usd") or summary.get("variable_token_spend_usd") or 0)
+zombie_savings = float(summary.get("potential_zombie_savings_usd") or summary.get("zombie_reclaimable_savings_usd") or 0)
+active_cnt = summary.get("active_agents_count") or summary.get("active_agents") or 0
+total_cnt = summary.get("total_agents_count") or summary.get("total_agents") or len(agents)
+
 c1, c2, c3, c4, c5 = st.columns(5)
-c1.metric(get_text(lang, "kpi_total_spend"), f"${float(summary['total_spend_usd']):,.2f}")
-c2.metric(get_text(lang, "kpi_license_spend"), f"${float(summary['total_license_spend_usd']):,.2f}")
-c3.metric(get_text(lang, "kpi_token_spend"), f"${float(summary['total_token_spend_usd']):,.2f}")
+c1.metric(get_text(lang, "kpi_total_spend"), f"${total_spend:,.2f}")
+c2.metric(get_text(lang, "kpi_license_spend"), f"${license_spend:,.2f}")
+c3.metric(get_text(lang, "kpi_token_spend"), f"${token_spend:,.2f}")
 c4.metric(
     get_text(lang, "kpi_potential_savings"),
-    f"${float(summary['potential_zombie_savings_usd']):,.2f}",
-    delta=f"-${float(summary['potential_zombie_savings_usd']):,.2f}" if float(summary['potential_zombie_savings_usd']) > 0 else None,
+    f"${zombie_savings:,.2f}",
+    delta=f"-${zombie_savings:,.2f}" if zombie_savings > 0 else None,
     delta_color="inverse",
 )
 c5.metric(
     get_text(lang, "kpi_active_agents"),
-    f"{summary['active_agents_count']} / {summary['total_agents_count']}",
+    f"{active_cnt} / {total_cnt}",
 )
 
 st.divider()
@@ -78,8 +85,12 @@ st.divider()
 if departments:
     st.subheader(get_text(lang, "dept_chart_title"))
     dept_df = pd.DataFrame(departments)
+    spend_col = next(
+        (c for c in ["current_period_spend_usd", "period_spend_usd", "actual_spend_usd", "total_spend_usd"] if c in dept_df.columns),
+        None,
+    )
     dept_df[get_text(lang, "dept_budget_col")] = dept_df["monthly_budget_usd"].astype(float)
-    dept_df[get_text(lang, "dept_spend_col")] = dept_df["current_period_spend_usd"].astype(float)
+    dept_df[get_text(lang, "dept_spend_col")] = dept_df[spend_col].astype(float) if spend_col else 0.0
     chart_df = dept_df.set_index("department_name")[
         [get_text(lang, "dept_budget_col"), get_text(lang, "dept_spend_col")]
     ]
@@ -101,12 +112,15 @@ with tab1:
     )
 
     if filtered_agents:
-        display_cols = [
+        agents_df = pd.DataFrame(filtered_agents)
+        candidate_cols = [
             "agent_name", "platform", "environment", "billing_model",
             "status", "seat_count", "monthly_license_cost_usd",
-            "current_period_token_spend_usd", "current_period_total_spend_usd", "owner_email"
+            "current_period_token_spend_usd", "current_period_total_spend_usd",
+            "period_token_spend_usd", "period_total_spend_usd", "owner_email"
         ]
-        st.dataframe(pd.DataFrame(filtered_agents)[display_cols], use_container_width=True)
+        display_cols = [c for c in candidate_cols if c in agents_df.columns]
+        st.dataframe(agents_df[display_cols], use_container_width=True)
 
         col_act1, col_act2 = st.columns(2)
         with col_act1:
